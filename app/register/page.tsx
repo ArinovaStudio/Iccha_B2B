@@ -275,7 +275,7 @@ export default function RegisterPage() {
           </header>
 
           <div className="mb-5 flex flex-col items-start justify-between gap-3 rounded-2xl border border-red-200 bg-red-50 p-4 text-xs text-red-900 sm:flex-row">
-            <div className="flex items-start gap-2.5"><AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-red-600" /><p><strong>Account activity notice:</strong> Accounts inactive for an extended period (more than 15 days without logins or orders) may be deactivated. Contact the admin if you need reactivation.</p></div>
+            <div className="flex items-start gap-2.5"><AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-red-600" /><p><strong>Account activity notice:</strong> Accounts inactive for an extended period (more than 30 days without logins or orders) may be deactivated. Contact the admin if you need reactivation.</p></div>
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-7 rounded-3xl border border-stone-200 bg-white p-5 shadow-sm sm:p-9">

@@ -3,7 +3,7 @@ import { prisma } from "@/lib/db";
 
 // How long a retailer can go with no meaningful activity (add-to-cart / place-order)
 // before their account is auto-deactivated.
-const INACTIVITY_LIMIT_DAYS = 15;
+const INACTIVITY_LIMIT_DAYS = 30;
 
 /**
  * Vercel Cron hits this route once a day (see vercel.json).
