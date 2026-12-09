@@ -7,6 +7,7 @@ import { evaluateMoq } from "@/lib/moq";
 import { colorNames } from "@/lib/product-colors";
 import { NO_COLOR, designKey } from "@/lib/cart-colors";
 import type { BillingEntity } from "@prisma/client";
+import { formatRetailerAddressLine } from "@/lib/retailer-address";
 const FREE_SHIPPING_THRESHOLD = 20000;
 const FLAT_SHIPPING = 350;
 const NO_SIZE = "__NO_SIZE__";
@@ -228,10 +229,25 @@ export async function POST(request: NextRequest) {
         if (!retailer) {
           throw new Error("Wholesaler profile not found");
         }
-        const billingAddress = retailer.billingAddress;
-        if (!billingAddress) {
+        const savedBillingAddress =
+          (await tx.retailerAddress.findFirst({
+            where: { retailerProfileId: retailer.id, type: "billing" },
+            orderBy: [{ isDefault: "desc" }, { createdAt: "asc" }],
+          })) ??
+          (await tx.retailerAddress.findFirst({
+            where: { retailerProfileId: retailer.id },
+            orderBy: [{ isDefault: "desc" }, { createdAt: "asc" }],
+          }));
+        const fallbackBillingText = formatRetailerAddressLine(savedBillingAddress);
+        const billingAddressText = retailer.billingAddress?.trim() || fallbackBillingText;
+        if (!billingAddressText) {
           throw new Error("Please add a billing address to your retailer profile before placing an order.");
         }
+        const useStructuredBilling = Boolean(
+          savedBillingAddress &&
+            (!retailer.billingAddress?.trim() ||
+              retailer.billingAddress.trim() === fallbackBillingText)
+        );
         const savedShippingAddress =
           (await tx.retailerAddress.findFirst({
             where: { retailerProfileId: retailer.id, type: "shipping" },
@@ -387,7 +403,7 @@ export async function POST(request: NextRequest) {
                 registeredAddress: [vendor.address, vendor.city, vendor.state]
                   .filter(Boolean)
                   .join(", "),
-                contactEmail: vendor.user.email,
+                contactEmail: vendor.user.email ?? "",
                 contactPhone: vendor.mobile,
                 bankName: vendor.bankName || "",
                 accountHolder: vendor.accountHolder || "",
@@ -411,7 +427,7 @@ export async function POST(request: NextRequest) {
                 registeredAddress: [vendor.address, vendor.city, vendor.state]
                   .filter(Boolean)
                   .join(", "),
-                contactEmail: vendor.user.email,
+                contactEmail: vendor.user.email ?? "",
                 contactPhone: vendor.mobile,
                 bankName: vendor.bankName || "",
                 accountHolder: vendor.accountHolder || "",
@@ -468,16 +484,28 @@ export async function POST(request: NextRequest) {
             retailerApplicantName: retailer.applicantName,
             retailerGstin: retailer.gstin,
             retailerContact: retailer.mobile,
-            retailerEmail: retailer.user.email,
-            billingAddressJson: JSON.stringify({
-              street: billingAddress,
-              area: null,
-              city: "",
-              state: "",
-              stateCode: "",
-              pincode: "",
-              landmark: null,
-            }),
+            retailerEmail: retailer.user.email ?? "",
+            billingAddressJson: JSON.stringify(
+              useStructuredBilling && savedBillingAddress
+                ? {
+                    street: savedBillingAddress.street,
+                    area: savedBillingAddress.area,
+                    city: savedBillingAddress.city,
+                    state: savedBillingAddress.state,
+                    stateCode: savedBillingAddress.stateCode,
+                    pincode: savedBillingAddress.pincode,
+                    landmark: savedBillingAddress.landmark,
+                  }
+                : {
+                    street: billingAddressText,
+                    area: null,
+                    city: "",
+                    state: "",
+                    stateCode: "",
+                    pincode: "",
+                    landmark: null,
+                  }
+            ),
             shippingAddressJson: JSON.stringify(shippingAddress),
             totalDesigns,
             totalSets,
@@ -594,7 +622,7 @@ export async function POST(request: NextRequest) {
               billingEntityId: entity.id,
               productName: product.name,
               sku: product.sku,
-              designNumber: product.designNumber,
+              designNumber: product.designNumber ?? "",
               categoryName: product.category.name,
               sets: item.sets,
               piecesPerSet: product.piecesPerSet,
@@ -602,7 +630,7 @@ export async function POST(request: NextRequest) {
               pieceRate: product.wholesalePricePerPiece,
               setRate: product.wholesalePricePerSet,
               lineSubtotal,
-              hsn: product.gstConfig!.hsnCode,
+              hsn: product.gstConfig?.hsnCode ?? "",
               gstRate,
               gstAmount,
               totalWithGst: lineSubtotal + gstAmount,
@@ -666,6 +694,8 @@ export async function POST(request: NextRequest) {
                 id: true,
                 estimateNumber: true,
                 billingEntityId: true,
+                taxableSubtotal: true,
+                totalGst: true,
                 grandTotal: true,
               },
             },

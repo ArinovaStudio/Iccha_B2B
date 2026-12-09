@@ -5,6 +5,7 @@ import {
   fetchRetailerProfile,
   type RetailerProfileData,
 } from '@/lib/retailer-profile-client';
+import { formatRetailerAddressLine } from '@/lib/retailer-address';
 import { useRouter } from 'next/navigation';
 import {
   Building2,
@@ -24,8 +25,7 @@ import Footer from '@/components/layout/Footer';
 import { useApp } from '@/lib/context/AppContext';
 
 function formatAddress(address: RetailerProfileData['shippingAddress']) {
-  if (!address) return '';
-  return address.street?.trim() || '';
+  return formatRetailerAddressLine(address);
 }
 
 function addressSignature(value: string) {
@@ -46,7 +46,9 @@ export default function RetailerCheckoutPage() {
   const [preferredStation, setPreferredStation] = useState('City Transporter Godown / Local Delivery');
   const [remarks, setRemarks] = useState('Please ensure moisture-proof poly wrapping inside cardboard boxes.');
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const billingAddressText = retailerProfile?.profile.billingAddress?.trim() || '';
+  const billingAddressText =
+    retailerProfile?.profile.billingAddress?.trim() ||
+    formatAddress(retailerProfile?.billingAddress ?? null);
   const shippingAddressText = formatAddress(retailerProfile?.shippingAddress ?? null);
   const addressesMatch = Boolean(
     billingAddressText && shippingAddressText &&
